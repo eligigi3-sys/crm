@@ -7145,14 +7145,44 @@ function saveLead() {
   }).catch(function(e) { toast(e.message, 'error'); });
 }
 
+function showConfirmDialog(message, options) {
+  options = options || {};
+  return new Promise(function(resolve) {
+    var old = document.getElementById('confirm-dialog-overlay');
+    if (old) old.remove();
+    var overlay = document.createElement('div');
+    overlay.id = 'confirm-dialog-overlay';
+    overlay.className = 'modal-overlay open';
+    overlay.style.zIndex = '11200';
+    overlay.innerHTML =
+      '<div class="modal" style="width:400px;max-width:92vw">' +
+        '<div class="modal-header"><h2 style="font-size:17px">' + escapeHtml(options.title || 'אישור פעולה') + '</h2></div>' +
+        '<div class="modal-body"><div style="font-size:14px;line-height:1.7;color:var(--text)">' + escapeHtml(message) + '</div></div>' +
+        '<div class="modal-footer">' +
+          '<button class="btn btn-secondary" id="confirm-dialog-cancel">' + escapeHtml(options.cancelLabel || 'ביטול') + '</button>' +
+          '<button class="btn btn-danger" id="confirm-dialog-ok">' + escapeHtml(options.okLabel || 'אישור') + '</button>' +
+        '</div>' +
+      '</div>';
+    document.body.appendChild(overlay);
+    function done(val) { overlay.remove(); resolve(val); }
+    document.getElementById('confirm-dialog-cancel').addEventListener('click', function() { done(false); });
+    document.getElementById('confirm-dialog-ok').addEventListener('click', function() { done(true); });
+    overlay.addEventListener('click', function(e) { if (e.target === overlay) done(false); });
+  });
+}
+
 function deleteLead(id) {
-  if (!confirm('למחוק את האירוע הזה? פעולה זו תמחק גם נתונים קשורים לאירוע שלא ננעלו.')) return;
-  apiCall('DELETE', '/api/leads/' + id).then(function() {
-    closeLeadModal();
-    closeDrawer();
-    invalidatePages();
-    refreshAfterLeadMutation(isArtistaMode() ? 'הזוג נמחק' : 'האירוע נמחק');
-  }).catch(function(e) { toast(e.message, 'error'); });
+  showConfirmDialog('למחוק את האירוע הזה? פעולה זו תמחק גם נתונים קשורים לאירוע שלא ננעלו.', { title: 'מחיקת אירוע', okLabel: 'מחק' }).then(function(ok) {
+    if (!ok) return;
+    apiCall('DELETE', '/api/leads/' + id).then(function() {
+      closeLeadModal();
+      closeDrawer();
+      var detailsModal = document.getElementById('event-details-modal');
+      if (detailsModal) detailsModal.remove();
+      invalidatePages();
+      refreshAfterLeadMutation(isArtistaMode() ? 'הזוג נמחק' : 'האירוע נמחק');
+    }).catch(function(e) { toast(e.message, 'error'); });
+  });
 }
 
 function deleteCustomer(id, onDone) {
